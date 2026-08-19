@@ -1207,14 +1207,14 @@ function renderAll(){ renderGrid(); renderSide(); }
 
 /* ---------- modales ---------- */
 const ov = id => document.getElementById(id);
-function open(id){ ov(id).classList.add("on"); }
-function close(id){ ov(id).classList.remove("on"); }
+function openOv(id){ ov(id).classList.add("on"); }
+function closeOv(id){ ov(id).classList.remove("on"); }
 document.querySelectorAll("[data-close]").forEach(b => b.onclick = e => e.target.closest(".overlay").classList.remove("on"));
 document.querySelectorAll(".overlay").forEach(o => o.onclick = e => { if(e.target === o) o.classList.remove("on"); });
 document.addEventListener("keydown", e => {
   if(e.key !== "Escape") return;
-  const open = document.querySelectorAll(".overlay.on");
-  if(open.length) open.forEach(o=>o.classList.remove("on"));
+  const abiertas = document.querySelectorAll(".overlay.on");
+  if(abiertas.length) abiertas.forEach(o=>o.classList.remove("on"));
   else { hideMenu(); clearSel(); }
 });
 
@@ -1324,11 +1324,11 @@ function openDay(key){
       time + " · " + (CATS[ev.cat]||CATS.otro).label + (ev.where ? " · "+ev.where : "");
     const edit = document.createElement("button");
     edit.className = "btn sm"; edit.textContent = "Editar";
-    edit.onclick = () => { close("ovDay"); openEvent(ev.id); };
+    edit.onclick = () => { closeOv("ovDay"); openEvent(ev.id); };
     el.appendChild(edit);
     list.appendChild(el);
   });
-  open("ovDay");
+  openOv("ovDay");
 }
 
 function fillCats(){
@@ -1353,7 +1353,7 @@ function openEvent(id, presetDate){
   document.getElementById("evNotes").value = ev ? (ev.notes||"") : "";
   document.getElementById("evDelete").style.display = ev ? "block" : "none";
   toggleTimeRow();
-  open("ovEvent");
+  openOv("ovEvent");
   setTimeout(()=>document.getElementById("evName").focus(), 60);
 }
 function toggleTimeRow(){
@@ -1387,14 +1387,14 @@ document.getElementById("evSave").onclick = () => {
   }else{
     state.events.push(Object.assign({id:uid()}, data));
   }
-  save(); close("ovEvent"); renderAll(); toast("Cita guardada");
+  save(); closeOv("ovEvent"); renderAll(); toast("Cita guardada");
 };
 document.getElementById("evDelete").onclick = () => {
   const id = document.getElementById("evId").value;
   if(!id) return;
   if(!confirm("¿Eliminar esta cita?")) return;
   state.events = state.events.filter(e => e.id !== id);
-  save(); close("ovEvent"); renderAll(); toast("Cita eliminada");
+  save(); closeOv("ovEvent"); renderAll(); toast("Cita eliminada");
 };
 
 /* ---------- custodia ---------- */
@@ -1444,7 +1444,7 @@ document.getElementById("custodyBtn").onclick = () => {
   if(!document.getElementById("cTo").value) document.getElementById("cTo").value = ymd(last);
   const s = document.getElementById("cStart");
   s.options[0].text = state.names.A; s.options[1].text = state.names.B;
-  open("ovCust");
+  openOv("ovCust");
 };
 document.getElementById("cApply").onclick = () => {
   const from = document.getElementById("cFrom").value, to = document.getElementById("cTo").value;
@@ -1453,7 +1453,7 @@ document.getElementById("cApply").onclick = () => {
   state.names.B = document.getElementById("nameB").value.trim() || "B";
   applyCustody(from, to, document.getElementById("cPattern").value,
                document.getElementById("cCustom").value, document.getElementById("cStart").value);
-  save(); close("ovCust"); renderAll(); toast("Custodia generada");
+  save(); closeOv("ovCust"); renderAll(); toast("Custodia generada");
 };
 document.getElementById("cClear").onclick = () => {
   const from = document.getElementById("cFrom").value, to = document.getElementById("cTo").value;
@@ -1461,7 +1461,7 @@ document.getElementById("cClear").onclick = () => {
   if(!confirm("¿Borrar la custodia entre esas fechas?")) return;
   let d = parse(from); const end = parse(to); let guard=0;
   while(d <= end && guard++ < 4000){ delete state.custody[ymd(d)]; d = addDays(d,1); }
-  save(); close("ovCust"); renderAll(); toast("Rango borrado");
+  save(); closeOv("ovCust"); renderAll(); toast("Rango borrado");
 };
 
 /* ---------- datos ---------- */
@@ -1472,7 +1472,7 @@ function download(name, text, type){
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
 }
-document.getElementById("menuBtn").onclick = () => open("ovData");
+document.getElementById("menuBtn").onclick = () => openOv("ovData");
 document.getElementById("doExport").onclick = () =>
   download("calendario-familiar-"+ymd(new Date())+".json", JSON.stringify(state,null,2));
 document.getElementById("doImport").onclick = () => document.getElementById("fileIn").click();
@@ -1484,7 +1484,7 @@ document.getElementById("fileIn").onchange = e => {
       const d = JSON.parse(r.result);
       if(!d.events) throw new Error("formato");
       state = Object.assign(JSON.parse(JSON.stringify(EMPTY)), d);
-      save(); close("ovData"); renderChips(); renderAll(); toast("Copia importada");
+      save(); closeOv("ovData"); renderChips(); renderAll(); toast("Copia importada");
     }catch(err){ toast("El archivo no es válido"); }
   };
   r.readAsText(f);
@@ -1541,11 +1541,11 @@ document.getElementById("doCsv").onclick = () => {
   });
   download("registro-custodia-"+ymd(new Date())+".csv", "﻿"+rows.join("\r\n"), "text/csv;charset=utf-8");
 };
-document.getElementById("doPrint").onclick = () => { close("ovData"); setTimeout(()=>window.print(), 150); };
+document.getElementById("doPrint").onclick = () => { closeOv("ovData"); setTimeout(()=>window.print(), 150); };
 document.getElementById("doReset").onclick = () => {
   if(!confirm("Se borrarán todas las citas y la custodia. ¿Seguro?")) return;
   state = JSON.parse(JSON.stringify(EMPTY));
-  save(); close("ovData"); renderChips(); renderAll(); toast("Datos borrados");
+  save(); closeOv("ovData"); renderChips(); renderAll(); toast("Datos borrados");
 };
 
 /* ---------- navegación y varios ---------- */
@@ -1560,7 +1560,7 @@ document.getElementById("viewBtn").onclick = () => {
 };
 document.querySelectorAll("#statScope button").forEach(b => b.onclick = () => { statScope = b.dataset.s; renderSide(); });
 document.getElementById("newEvent").onclick = () => openEvent(null, ymd(new Date()));
-document.getElementById("addFromDay").onclick = () => { close("ovDay"); openEvent(null, dayKey); };
+document.getElementById("addFromDay").onclick = () => { closeOv("ovDay"); openEvent(null, dayKey); };
 document.getElementById("search").oninput = e => { query = e.target.value.trim().toLowerCase(); renderAll(); };
 document.addEventListener("keydown", e => {
   if(e.target.matches("input,textarea,select")) return;
@@ -1590,7 +1590,7 @@ function dstat(txt, cls){
   const h = document.getElementById("gHint");
   if(h) h.textContent = txt;
 }
-document.getElementById("driveStatus").onclick = () => open("ovData");
+document.getElementById("driveStatus").onclick = () => openOv("ovData");
 
 function gAvailable(){ return !!(window.google && google.accounts && google.accounts.oauth2); }
 
