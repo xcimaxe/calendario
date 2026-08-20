@@ -160,7 +160,7 @@
   .selbar b{font-variant-numeric:tabular-nums}
 
   .menu{position:fixed;z-index:60;background:#fff;border:1px solid var(--line);border-radius:11px;
-    box-shadow:0 14px 40px rgba(16,24,40,.24);padding:6px;min-width:224px;display:none}
+    box-shadow:0 14px 40px rgba(16,24,40,.24);padding:6px;min-width:224px;max-height:calc(100vh - 16px);overflow-y:auto;display:none}
   .menu.on{display:block}
   .menu .mi{padding:7px 10px;border-radius:7px;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:8px}
   .menu .mi:hover{background:#f1f4f9}
@@ -230,32 +230,80 @@
 
   .grid,.year{-webkit-touch-callout:none}
   .note:active .pop{display:block}
+  .mobile-nav,.mobile-fab,.mobile-more,.day-mobile-summary,.mobile-config-btn{display:none}
 
   @media(max-width:700px){
-    .wrap{padding:10px}
-    .brand{font-size:17px;margin-right:0;width:100%}
-    header.top{gap:9px}
+    :root{--mobile-nav-h:70px}
+    html,body{min-height:100%;overscroll-behavior-y:none}
+    body{padding-bottom:calc(var(--mobile-nav-h) + env(safe-area-inset-bottom));background:#f3f5f8}
+    body.modal-open{overflow:hidden}
+    .wrap{padding:8px 8px 12px}
+    .brand{font-size:16px;margin-right:0;width:100%;padding:2px 2px 0}
+    .brand small{display:none}
+    header.top{gap:7px;margin-bottom:8px;position:sticky;top:0;z-index:35;background:rgba(243,245,248,.94);padding:calc(5px + env(safe-area-inset-top)) 0 5px;backdrop-filter:blur(10px)}
     .navbar{width:100%;justify-content:space-between}
     .navbar .month{min-width:0;flex:1;font-size:15px}
-    header.top .btn{flex:1}
-    .cell{min-height:76px;padding:3px 3px 5px}
+    .navbar #viewBtn{display:none}
+    .navbar .btn{min-width:44px;min-height:44px;padding:8px 9px;box-shadow:none}
+    header.top>#newEvent,header.top>#custodyBtn,header.top>#menuBtn,header.top>#driveStatus{display:none!important}
+    .layout{display:block}
+    .calendar-main{border-radius:14px;overflow:hidden}
+    .calendar-main>.toolbar{display:none}
+    .side{display:none}
+    body.mtab-agenda .calendar-main,body.mtab-custody .calendar-main,body.mtab-more .calendar-main{display:none}
+    body.mtab-agenda .side,body.mtab-custody .side{display:block}
+    body.mtab-agenda .side .card:not(.agenda-card){display:none}
+    body.mtab-custody .side .card:not(.custody-card){display:none}
+    body.mtab-more .mobile-more{display:block}
+    .side .card{border-radius:16px!important;margin-bottom:10px!important}
+    .mobile-config-btn{display:block;width:calc(100% - 28px);margin:0 14px 14px}
+    .cell{min-height:58px;padding:3px 3px 4px}
     .cell .num{min-width:20px;height:20px;font-size:12px}
-    .ev{font-size:10px;padding:1px 4px;gap:3px}
-    .ev .t{display:none}
-    .custbadge{font-size:8.5px;padding:1px 5px}
-    .kid{width:15px;height:15px;font-size:9px}
-    .hol{font-size:8.5px;padding:1px 4px}
-    .note{font-size:9.5px}
-    .note .pop{width:min(250px,72vw)}
+    .cell .badges{gap:1px}
+    .custbadge,.nokid{display:none}
+    .kid{width:7px;height:7px;font-size:0;border:1px solid rgba(255,255,255,.8)}
+    .hol{position:absolute;top:4px;right:4px;width:6px;height:6px;margin:0;padding:0;border-radius:50%;font-size:0;color:transparent!important;overflow:hidden}
+    .evs{min-height:8px;margin-top:11px;flex-direction:row;justify-content:center;gap:3px}
+    .ev{width:6px;height:6px;padding:0;border-radius:50%;background:transparent;overflow:visible}
+    .ev .bar{width:6px;height:6px;border-radius:50%}
+    .ev .t,.ev .n,.more{display:none}
+    .note{position:absolute;right:4px;bottom:4px;width:6px;height:6px;margin:0;padding:0;border:0;border-radius:50%;background:#e0b31e;font-size:0}
+    .note .clip,.note .pop{display:none!important}
     .dow div{font-size:10px;padding:6px 2px}
-    #chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:3px;-webkit-overflow-scrolling:touch}
-    .chip{white-space:nowrap}
     .overlay{align-items:flex-end;padding:0}
-    .modal{max-width:none;max-height:92vh;border-radius:16px 16px 0 0}
+    .modal{max-width:none;max-height:94dvh;border-radius:18px 18px 0 0;overscroll-behavior:contain}
+    .modal h2{padding-top:20px}
+    .modal .content{padding-left:14px;padding-right:14px}
+    .modal .foot{padding:12px 14px calc(12px + env(safe-area-inset-bottom));gap:7px}
     .modal .foot .btn{flex:1}
-    .btn{padding:10px 13px}
-    .menu{min-width:250px}
-    .menu .mi{padding:11px 12px;font-size:14px}
+    .field input,.field select,.field textarea,input,select,textarea{font-size:16px}
+    .row{gap:7px}
+    .btn{min-height:44px;padding:10px 12px}
+    .segbtns button{min-height:46px;font-size:12px}
+    .menu{left:8px!important;right:8px!important;top:auto!important;bottom:calc(var(--mobile-nav-h) + 8px + env(safe-area-inset-bottom))!important;width:auto;min-width:0;max-height:72dvh;overflow-y:auto;border-radius:17px;padding:7px;overscroll-behavior:contain}
+    .menu .mi{min-height:46px;padding:11px 12px;font-size:14px}
+    .menu .lbl{position:sticky;top:-7px;background:#fff;z-index:1;padding-top:10px}
+    .selbar{position:sticky;top:calc(89px + env(safe-area-inset-top));z-index:30;padding:8px}
+    .selbar span{display:none}
+    .mobile-more{display:none;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:15px}
+    .mobile-more h2{font-size:17px;margin:0 0 4px}
+    .mobile-more>p{font-size:12px;color:var(--muted);margin:0 0 14px}
+    .mobile-search{width:100%;min-height:46px;border:1px solid var(--line);border-radius:11px;padding:10px 12px;margin-bottom:12px;outline:none}
+    .mobile-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .mobile-actions button{min-height:56px;border:1px solid var(--line);border-radius:12px;background:#fff;padding:9px;font-weight:650;text-align:left}
+    .mobile-actions button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+    .mobile-filter-title{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:18px 0 8px}
+    .mobile-chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:5px;-webkit-overflow-scrolling:touch}
+    .mobile-chips .chip{flex:0 0 auto;white-space:nowrap;min-height:38px}
+    .mobile-nav{position:fixed;left:0;right:0;bottom:0;z-index:80;height:calc(var(--mobile-nav-h) + env(safe-area-inset-bottom));display:flex;align-items:flex-start;justify-content:space-around;border-top:1px solid var(--line);background:rgba(255,255,255,.97);padding:6px 6px env(safe-area-inset-bottom);box-shadow:0 -10px 28px rgba(16,24,40,.10);backdrop-filter:blur(12px)}
+    .mobile-nav button{flex:1;min-height:54px;border:0;border-radius:12px;background:transparent;color:#798393;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:18px}
+    .mobile-nav button small{font-size:10px;font-weight:700}
+    .mobile-nav button.on{background:#eef2ff;color:var(--accent)}
+    .mobile-fab{position:fixed;right:17px;bottom:calc(var(--mobile-nav-h) + 12px + env(safe-area-inset-bottom));z-index:79;width:54px;height:54px;border:0;border-radius:50%;background:var(--accent);color:#fff;font-size:29px;line-height:1;box-shadow:0 12px 28px rgba(59,91,219,.35)}
+    body:not(.mtab-calendar) .mobile-fab{display:none}
+    .day-mobile-summary{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;padding:11px;border-radius:12px;background:#f5f7fb}
+    .day-mobile-summary strong{display:block;font-size:14px}
+    .day-mobile-summary span{font-size:11px;color:var(--muted)}
   }
 
   @media print{
@@ -286,7 +334,7 @@
   </header>
 
   <div class="layout">
-    <div class="card">
+    <div class="card calendar-main">
       <div class="toolbar">
         <input class="search" id="search" placeholder="Buscar cita...">
         <button class="btn sm" id="selModeBtn">Seleccionar días</button>
@@ -308,11 +356,11 @@
     </div>
 
     <div class="side">
-      <div class="card" style="margin-bottom:14px">
+      <div class="card agenda-card" style="margin-bottom:14px">
         <h3>Próximas citas</h3>
         <div class="body" id="upcoming"></div>
       </div>
-      <div class="card" style="margin-bottom:14px">
+      <div class="card custody-card" style="margin-bottom:14px">
         <h3 style="display:flex;align-items:center;justify-content:space-between;gap:8px">
           <span id="statTitle">Custodia</span>
           <span class="segmini" id="statScope">
@@ -320,19 +368,47 @@
           </span>
         </h3>
         <div class="body" id="custStats"></div>
+        <button class="btn primary mobile-config-btn" id="mobileCustodyFromStats">Configurar custodia</button>
       </div>
-      <div class="card">
+      <div class="card legend-card">
         <h3>Leyenda</h3>
         <div class="body legend" id="legend"></div>
       </div>
     </div>
   </div>
+
+  <section class="mobile-more noprint" id="mobileMore">
+    <h2>Más opciones</h2>
+    <p>Busca citas, selecciona varios días o gestiona las copias del calendario.</p>
+    <input class="mobile-search" id="mobileSearch" placeholder="Buscar por título, lugar o nota…">
+    <div class="mobile-actions">
+      <button class="primary" id="mobileSelStart">✓ Seleccionar días</button>
+      <button id="mobileCustody">Custodia y nombres</button>
+      <button id="mobileData">Datos y copias</button>
+      <button id="mobileYear">Ver calendario anual</button>
+    </div>
+    <div class="mobile-filter-title">Mostrar categorías</div>
+    <div class="mobile-chips" id="mobileChips"></div>
+  </section>
 </div>
+
+<button class="mobile-fab noprint" id="mobileFab" aria-label="Añadir una cita">+</button>
+<nav class="mobile-nav noprint" id="mobileNav" aria-label="Secciones principales">
+  <button data-mtab="calendar" class="on"><span>▦</span><small>Calendario</small></button>
+  <button data-mtab="agenda"><span>≡</span><small>Agenda</small></button>
+  <button data-mtab="custody"><span>⌂</span><small>Custodia</small></button>
+  <button data-mtab="more"><span>•••</span><small>Más</small></button>
+</nav>
 
 <!-- Día -->
 <div class="overlay" id="ovDay"><div class="modal">
   <h2 id="dayTitle"></h2>
   <div class="content">
+    <div class="day-mobile-summary">
+      <div><strong>Citas del día</strong><span>Consulta o añade una cita rápidamente</span></div>
+      <button class="btn primary" id="addFromDayTop">+ Añadir</button>
+    </div>
+    <div class="daylist" id="dayList"></div>
     <div class="field">
       <label>Custodia prevista (lo que tocaba)</label>
       <div class="segbtns" id="custSeg"></div>
@@ -360,8 +436,6 @@
       <textarea id="dayNote" rows="4" placeholder="Qué pasó ese día, entregas, incidencias, llamadas..."></textarea>
       <div class="hint">Se guarda sola al escribir.</div>
     </div>
-    <label style="display:block;font-size:12px;font-weight:600;color:var(--muted);margin:14px 0 6px">Citas del día</label>
-    <div class="daylist" id="dayList"></div>
   </div>
   <div class="foot">
     <button class="btn" data-close>Cerrar</button>
@@ -744,6 +818,15 @@ function renderChips(){
     el.onclick = () => { state.holCfg[k] = !state.holCfg[k]; save(); renderChips(); renderAll(); };
     box.appendChild(el);
   });
+  const mobile = document.getElementById("mobileChips");
+  if(mobile){
+    mobile.innerHTML = "";
+    Array.from(box.children).forEach(source => {
+      const copy = source.cloneNode(true);
+      copy.onclick = () => source.click();
+      mobile.appendChild(copy);
+    });
+  }
 }
 
 function renderGrid(){
@@ -1207,14 +1290,15 @@ function renderAll(){ renderGrid(); renderSide(); }
 
 /* ---------- modales ---------- */
 const ov = id => document.getElementById(id);
-function openOv(id){ ov(id).classList.add("on"); }
-function closeOv(id){ ov(id).classList.remove("on"); }
-document.querySelectorAll("[data-close]").forEach(b => b.onclick = e => e.target.closest(".overlay").classList.remove("on"));
-document.querySelectorAll(".overlay").forEach(o => o.onclick = e => { if(e.target === o) o.classList.remove("on"); });
+function syncModalBody(){ document.body.classList.toggle("modal-open", !!document.querySelector(".overlay.on")); }
+function openOv(id){ ov(id).classList.add("on"); syncModalBody(); }
+function closeOv(id){ ov(id).classList.remove("on"); syncModalBody(); }
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = e => { e.target.closest(".overlay").classList.remove("on"); syncModalBody(); });
+document.querySelectorAll(".overlay").forEach(o => o.onclick = e => { if(e.target === o){ o.classList.remove("on"); syncModalBody(); } });
 document.addEventListener("keydown", e => {
   if(e.key !== "Escape") return;
   const abiertas = document.querySelectorAll(".overlay.on");
-  if(abiertas.length) abiertas.forEach(o=>o.classList.remove("on"));
+  if(abiertas.length){ abiertas.forEach(o=>o.classList.remove("on")); syncModalBody(); }
   else { hideMenu(); clearSel(); }
 });
 
@@ -1518,7 +1602,8 @@ document.getElementById("doIcs").onclick = () => {
 };
 document.getElementById("doCsv").onclick = () => {
   const keys = new Set([].concat(Object.keys(state.custody), Object.keys(state.actual),
-                                 Object.keys(state.notes), Object.keys(state.kids), Object.keys(state.special)));
+                                 Object.keys(state.notes), Object.keys(state.kids), Object.keys(state.special),
+                                 state.events.map(e => e.date).filter(Boolean)));
   const days = [...keys].sort();
   if(!days.length){ toast("Todavía no hay nada que exportar"); return; }
   const q = s => '"' + String(s==null?"":s).replace(/"/g,'""') + '"';
@@ -1543,7 +1628,8 @@ document.getElementById("doCsv").onclick = () => {
 };
 document.getElementById("doPrint").onclick = () => { closeOv("ovData"); setTimeout(()=>window.print(), 150); };
 document.getElementById("doReset").onclick = () => {
-  if(!confirm("Se borrarán todas las citas y la custodia. ¿Seguro?")) return;
+  if(!confirm("Se borrarán citas, custodia, notas, presencia, días especiales, nombres y preferencias. ¿Seguro?")) return;
+  if(!confirm("Última confirmación: esta acción no se puede deshacer. ¿Borrar todos los datos?")) return;
   state = JSON.parse(JSON.stringify(EMPTY));
   save(); closeOv("ovData"); renderChips(); renderAll(); toast("Datos borrados");
 };
@@ -1561,7 +1647,34 @@ document.getElementById("viewBtn").onclick = () => {
 document.querySelectorAll("#statScope button").forEach(b => b.onclick = () => { statScope = b.dataset.s; renderSide(); });
 document.getElementById("newEvent").onclick = () => openEvent(null, ymd(new Date()));
 document.getElementById("addFromDay").onclick = () => { closeOv("ovDay"); openEvent(null, dayKey); };
-document.getElementById("search").oninput = e => { query = e.target.value.trim().toLowerCase(); renderAll(); };
+document.getElementById("addFromDayTop").onclick = () => document.getElementById("addFromDay").click();
+document.getElementById("search").oninput = e => {
+  query = e.target.value.trim().toLowerCase();
+  const mobileSearch = document.getElementById("mobileSearch");
+  if(mobileSearch && mobileSearch.value !== e.target.value) mobileSearch.value = e.target.value;
+  renderAll();
+};
+
+/* ---------- navegación móvil ---------- */
+function setMobileTab(tab){
+  ["calendar","agenda","custody","more"].forEach(t => document.body.classList.remove("mtab-"+t));
+  document.body.classList.add("mtab-"+tab);
+  document.querySelectorAll("#mobileNav [data-mtab]").forEach(b => b.classList.toggle("on", b.dataset.mtab === tab));
+  hideMenu();
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+document.querySelectorAll("#mobileNav [data-mtab]").forEach(b => b.onclick = () => setMobileTab(b.dataset.mtab));
+document.getElementById("mobileFab").onclick = () => openEvent(null, dayKey || ymd(new Date()));
+document.getElementById("mobileSelStart").onclick = () => { setMobileTab("calendar"); setSelMode(true); paintSel(); };
+document.getElementById("mobileCustody").onclick = () => document.getElementById("custodyBtn").click();
+document.getElementById("mobileCustodyFromStats").onclick = () => document.getElementById("custodyBtn").click();
+document.getElementById("mobileData").onclick = () => document.getElementById("menuBtn").click();
+document.getElementById("mobileYear").onclick = () => { setMobileTab("calendar"); if(view !== "year") document.getElementById("viewBtn").click(); };
+document.getElementById("mobileSearch").oninput = e => {
+  document.getElementById("search").value = e.target.value;
+  query = e.target.value.trim().toLowerCase();
+  renderAll();
+};
 document.addEventListener("keydown", e => {
   if(e.target.matches("input,textarea,select")) return;
   if(e.key === "ArrowLeft") document.getElementById("prev").click();
@@ -1757,7 +1870,7 @@ window.addEventListener("beforeunload", e => {
 });
 
 /* ---------- arranque ---------- */
-load(); fillCats(); renderChips(); renderAll(); driveBoot();
+load(); fillCats(); renderChips(); renderAll(); setMobileTab("calendar"); driveBoot();
 </script>
 </body>
 </html>
