@@ -279,7 +279,7 @@
     .cell{min-height:58px;padding:3px 2px 2px;display:flex;flex-direction:column;align-items:center}
     .cell .num{min-width:26px;height:26px;font-size:14px;font-weight:600}
     .cell .head{width:100%;justify-content:center}
-    .cell .badges,.evs,.note,.hol{display:none}
+    .cell .badges,.evs,.note,.cell .hol{display:none}
     .cell.sel{box-shadow:inset 0 0 0 2px var(--accent);background:#e8edff}
     .mini2{position:absolute;top:2px;right:3px;display:flex;gap:2px;align-items:center}
     .mini2 .p{width:6px;height:6px;border-radius:2px;display:block}
@@ -553,6 +553,7 @@
       <button class="btn" id="doExport">Exportar copia (.json)</button>
       <button class="btn" id="doImport">Importar copia (.json)</button>
       <button class="btn" id="doImportPlan">Añadir turnos de custodia (.json)</button>
+      <button class="btn" id="doImportHistory">Añadir historial de encuentros (.json)</button>
       <button class="btn" id="doIcs">Exportar citas a .ics (Google/Apple Calendar)</button>
       <button class="btn" id="doCsv">Exportar registro de custodia y diario (.csv)</button>
       <button class="btn" id="doPrint">Imprimir el mes</button>
@@ -560,6 +561,7 @@
     </div>
     <input type="file" id="fileIn" accept="application/json,.json" style="display:none">
     <input type="file" id="planIn" accept="application/json,.json" style="display:none">
+    <input type="file" id="historyIn" accept="application/json,.json" style="display:none">
   </div>
   <div class="foot"><button class="btn" data-close>Cerrar</button></div>
 </div></div>
@@ -1696,25 +1698,43 @@ document.getElementById("fileIn").onchange = e => {
   r.readAsText(f);
   e.target.value = "";
 };
+const calendarEntries = value => {
+  if(!value || typeof value !== "object" || Array.isArray(value)) throw new Error("formato");
+  return Object.entries(value);
+};
+const validImportDate = day => /^\d{4}-\d{2}-\d{2}$/.test(day) && ymd(parse(day)) === day;
+const validImportNotes = annotations =>
+  annotations.every(([day,note])=>validImportDate(day) && typeof note === "string" && note.trim());
+function appendCalendarNote(notes, day, text){
+  const note = text.trim(), existing = notes[day] || "";
+  if(existing.split("\n\n").includes(note)) return false;
+  notes[day] = existing ? existing+"\n\n"+note : note;
+  return true;
+}
+function openImportedYear(day){
+  closeOv("ovData");
+  clearSel();
+  cursor = parse(day);
+  diaSel = ymd(cursor);
+  view = "year";
+  statScope = "year";
+  if(mobil) setPanel("cal");
+  renderAll();
+}
 document.getElementById("doImportPlan").onclick = () => document.getElementById("planIn").click();
 document.getElementById("planIn").onchange = async e => {
   const file = e.target.files[0];
   e.target.value = "";
   if(!file) return;
   let planned, annotations;
-  const entries = value => {
-    if(!value || typeof value !== "object" || Array.isArray(value)) throw new Error("formato");
-    return Object.entries(value);
-  };
-  const validDate = day => /^\d{4}-\d{2}-\d{2}$/.test(day) && ymd(parse(day)) === day;
   try{
     const data = JSON.parse(await file.text());
     if(data?.format !== "calendario-familiar-plan-v1") throw new Error("formato");
-    planned = entries(data.custody);
-    annotations = entries(data.notes ?? {});
+    planned = calendarEntries(data.custody);
+    annotations = calendarEntries(data.notes ?? {});
     if(!planned.length ||
-       !planned.every(([day,parent])=>validDate(day) && (parent === "A" || parent === "B")) ||
-       !annotations.every(([day,note])=>validDate(day) && typeof note === "string" && note.trim()))
+       !planned.every(([day,parent])=>validImportDate(day) && (parent === "A" || parent === "B")) ||
+       !validImportNotes(annotations))
       throw new Error("formato");
   }catch(e){
     toast("Selecciona un archivo válido de planificación de custodia");
@@ -1734,20 +1754,10 @@ document.getElementById("planIn").onchange = async e => {
   }
   for(const [day,text] of annotations){
     if(conflicts.has(day) || (!plannedDates.has(day) && state.custody[day])) continue;
-    const note = text.trim(), existing = state.notes[day] || "";
-    if(existing.split("\n\n").includes(note)) continue;
-    next.notes[day] = existing ? existing+"\n\n"+note : note;
-    notesAdded++;
+    if(appendCalendarNote(next.notes,day,text)) notesAdded++;
   }
   if((added || notesAdded) && !save(next)) return;
-  closeOv("ovData");
-  clearSel();
-  cursor = parse([...plannedDates].sort()[0]);
-  diaSel = ymd(cursor);
-  view = "year";
-  statScope = "year";
-  if(mobil) setPanel("cal");
-  renderAll();
+  openImportedYear([...plannedDates].sort()[0]);
   const summary = added || notesAdded
     ? added+" días previstos y "+notesAdded+" anotaciones añadidos."
     : "Los turnos y anotaciones ya estaban en el calendario.";
@@ -1757,6 +1767,72 @@ document.getElementById("planIn").onchange = async e => {
     const rest = dates.length - shown.length;
     alert(summary+"\n\nSe conservó la custodia que ya tenías en: "+shown.join(", ")+(rest ? " y "+rest+" día(s) más." : "."));
   }else toast(summary);
+};
+document.getElementById("doImportHistory").onclick = () => document.getElementById("historyIn").click();
+document.getElementById("historyIn").onchange = async e => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if(!file) return;
+  let actual, attendance, notes;
+  try{
+    const data = JSON.parse(await file.text());
+    if(data?.format !== "calendario-familiar-historial-v1") throw new Error("formato");
+    const today = ymd(new Date());
+    actual = calendarEntries(data.actual ?? {});
+    attendance = calendarEntries(data.attendance ?? {});
+    notes = calendarEntries(data.notes ?? {});
+    const recorded = new Set(actual.map(([day])=>day));
+    if(!(actual.length || notes.length) || !validImportNotes(notes) ||
+       !actual.every(([day,parent])=>validImportDate(day) && day<=today && (parent==="A" || parent==="B")) ||
+       !attendance.every(([day,names])=>recorded.has(day) && Array.isArray(names) &&
+         names.length && names.every(name=>typeof name === "string" && name.trim())))
+      throw new Error("formato");
+  }catch(e){
+    toast("Selecciona un archivo válido de historial de encuentros");
+    return;
+  }
+
+  const next = {...state, actual:{...state.actual}, kids:{...state.kids}, notes:{...state.notes}};
+  const conflicts = new Set(), unmatched = new Set();
+  let actualAdded = 0, attendanceAdded = 0, notesAdded = 0;
+  for(const [day,parent] of actual){
+    const saved = state.actual[day];
+    if(saved === parent) continue;
+    if(saved){ conflicts.add(day); continue; }
+    next.actual[day] = parent;
+    actualAdded++;
+  }
+  const normalizeName = name => name.trim().normalize("NFC").toLocaleLowerCase("es");
+  for(const [day,names] of attendance){
+    if(conflicts.has(day)) continue;
+    const ids = new Set();
+    let matched = true;
+    for(const name of names){
+      const children = state.children.filter(child=>normalizeName(child.name) === normalizeName(name));
+      if(children.length === 1) ids.add(children[0].id);
+      else { unmatched.add(name.trim()); matched = false; }
+    }
+    if(!matched) continue;
+    const saved = state.kids[day];
+    if(saved){
+      if(saved.length !== ids.size || !saved.every(id=>ids.has(id))) conflicts.add(day);
+      continue;
+    }
+    next.kids[day] = [...ids];
+    attendanceAdded++;
+  }
+  for(const [day,note] of notes){
+    if(appendCalendarNote(next.notes,day,note)) notesAdded++;
+  }
+  if((actualAdded || attendanceAdded || notesAdded) && !save(next)) return;
+  openImportedYear([...actual,...notes].map(([day])=>day).sort()[0]);
+  const summary = actualAdded || attendanceAdded || notesAdded
+    ? actualAdded+" días de convivencia, "+attendanceAdded+" días con asistencia y "+notesAdded+" notas añadidos."
+    : "El historial ya estaba anotado.";
+  const details = [];
+  if(conflicts.size) details.push("Se conservaron los registros previos de "+[...conflicts].sort().join(", ")+".");
+  if(unmatched.size) details.push("La asistencia de "+[...unmatched].join(", ")+" queda en las notas. Para marcarla también por persona, usa ese nombre en Custodia y vuelve a importar.");
+  if(details.length) alert([summary,...details].join("\n\n")); else toast(summary);
 };
 document.getElementById("doIcs").onclick = () => {
   const esc = s => String(s||"").replace(/([,;\\])/g,"\\$1").replace(/\n/g,"\\n");
