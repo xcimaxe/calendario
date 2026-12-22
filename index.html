@@ -93,6 +93,7 @@
   .cell.sel{box-shadow:inset 0 0 0 2px var(--accent)}
   .cell.mismatch{background-image:repeating-linear-gradient(45deg,rgba(180,35,24,.10) 0 6px,transparent 6px 13px)}
   .custbadge.plan{opacity:.5;text-decoration:line-through;font-weight:600}
+  .custbadge.pending{color:var(--ink);border:1px dashed currentColor}
   .hol{
     font-size:9.5px;font-weight:700;padding:1px 5px;border-radius:4px;margin-top:3px;line-height:1.55;
     overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:.01em
@@ -491,8 +492,9 @@
       <div class="hint">Los nombres se guardan al escribirlos.</div></div>
     <hr style="border:none;border-top:1px solid var(--line);margin:14px 0">
     <div class="field"><label>Patrón</label>
-      <select id="cPattern">
+      <select id="cPattern" aria-describedby="cPatternHint">
         <option value="7">Semanas alternas (7-7)</option>
+        <option value="weekends">Solo sábados y domingos alternos</option>
         <option value="2-2-3">2-2-3 (fines de semana alternos)</option>
         <option value="2-2-5-5">2-2-5-5</option>
         <option value="1">Días alternos</option>
@@ -503,14 +505,18 @@
     <div class="field" id="customDaysWrap" style="display:none">
       <label>Días seguidos con cada progenitor</label><input type="number" id="cCustom" min="1" max="60" value="7">
     </div>
+    <div class="field" id="weekendAnchorWrap" hidden>
+      <label for="cWeekendAnchor">Sábado de un fin de semana que le toca</label>
+      <input type="date" id="cWeekendAnchor" aria-describedby="cPatternHint">
+    </div>
     <div class="row">
       <div class="field"><label>Desde</label><input type="date" id="cFrom"></div>
       <div class="field"><label>Hasta</label><input type="date" id="cTo"></div>
     </div>
-    <div class="field"><label>Empieza</label>
+    <div class="field"><label for="cStart" id="cStartLabel">Empieza</label>
       <select id="cStart"><option value="A">A</option><option value="B">B</option></select>
     </div>
-    <div class="hint">Se sobrescriben los días ya marcados dentro del rango.</div>
+    <div class="hint" id="cPatternHint">Se sobrescriben los días ya marcados dentro del rango.</div>
   </div>
   <div class="foot">
     <button class="btn danger" id="cClear" style="margin-right:auto">Borrar rango</button>
@@ -629,7 +635,7 @@ const dowMon = d => (d.getDay()+6)%7;              // 0 = lunes
 const fmtLong = d => d.getDate()+" de "+MESES[d.getMonth()]+" de "+d.getFullYear();
 
 /* ---------- estado ---------- */
-const KIDS0 = [{id:"k1", name:"Bieito", color:"#0d9488"}, {id:"k2", name:"Xiana", color:"#9333ea"}];
+const KIDS0 = [{id:"k1", name:"Hijo/a 1", color:"#0d9488"}, {id:"k2", name:"Hijo/a 2", color:"#9333ea"}];
 const HOLCFG0 = {festivos:true, puente:true, vacaciones:true};
 const EMPTY = {events:[], custody:{}, actual:{}, notes:{}, kids:{}, special:{}, holCfg:Object.assign({},HOLCFG0),
                children:JSON.parse(JSON.stringify(KIDS0)), names:{A:"Papá",B:"Mamá"}, hidden:[]};
@@ -928,7 +934,7 @@ function renderMonth(){
     const cell = document.createElement("div");
     const plan = state.custody[key];
     const real = state.actual[key];
-    const shown = real || plan;                     // color de fondo = con quién estuvo de verdad
+    const shown = real || plan;                     // color de lo confirmado o, en su defecto, del plan
     const mismatch = plan && real && real !== plan;
     const sp = specialFor(key);
     cell.className = "cell"
@@ -950,7 +956,7 @@ function renderMonth(){
     const badge = (who, cls, txt) => {
       const b = document.createElement("span");
       b.className = "custbadge" + (cls ? " "+cls : "");
-      b.style.background = who === "A" ? "var(--custA)" : "var(--custB)";
+      if(cls !== "pending") b.style.background = who === "A" ? "var(--custA)" : "var(--custB)";
       b.textContent = txt;
       return b;
     };
@@ -976,7 +982,9 @@ function renderMonth(){
       badges.appendChild(badge(real, "", "▸ "+state.names[real]));
       cell.title = "Tocaba con "+escHtml(state.names[plan])+" pero estuvieron con "+state.names[real];
     }else if(shown){
-      badges.appendChild(badge(shown, "", state.names[shown]));
+      const current = badge(shown, real ? "" : "pending", state.names[shown]);
+      current.title = (real ? "Confirmado con " : "Previsto con ")+state.names[shown];
+      badges.appendChild(current);
     }
     head.appendChild(badges);
     cell.appendChild(head);
@@ -1096,7 +1104,7 @@ function renderYear(){
       cell.title = fmtLong(d)
         + (sp ? " · "+(sp.n || (STYPES[sp.t]||STYPES.otro).label) : "")
         + (mismatch ? " · tocaba "+escHtml(state.names[plan])+", estuvieron con "+state.names[real]
-                    : (shown ? " · "+state.names[shown] : ""))
+                    : (shown ? (real ? " · Confirmado con " : " · Previsto con ")+state.names[shown] : ""))
         + kidTxt
         + (evs.length ? " · "+evs.map(e=>e.name).join(", ") : "")
         + (note ? "\n✎ "+note : "");
@@ -1155,7 +1163,10 @@ document.getElementById("selMenu").onclick = e => {
 
 /* ---------- menú contextual ---------- */
 function setRange(map, value){
-  sel.forEach(k => { if(value) state[map][k] = value; else delete state[map][k]; });
+  const today = ymd(new Date());
+  const dates = map === "actual" && value ? [...sel].filter(k => k <= today) : [...sel];
+  if(!dates.length){ toast("La convivencia se confirma cuando llega el día"); return; }
+  dates.forEach(k => { if(value) state[map][k] = value; else delete state[map][k]; });
   save(); renderAll(); paintSel();
 }
 function setKids(ids){
@@ -1187,7 +1198,8 @@ function showMenu(x, y){
     '<div class="sep"></div><div class="lbl">Estuvieron realmente con</div>'+
     item(escHtml(state.names.A), "realA", "var(--custA)")+
     item(escHtml(state.names.B), "realB", "var(--custB)")+
-    item("Se cumplió lo previsto", "realX")+
+    item("Confirmar según lo previsto", "realPlan")+
+    item("Quitar confirmación", "realX")+
     '<div class="sep"></div><div class="lbl">Quién estuvo</div>'+ kidItems +
     '<div class="sep"></div><div class="lbl">Día especial</div>'+
     item("Festivo", "spLocal", STYPES.local.color)+
@@ -1213,6 +1225,14 @@ function showMenu(x, y){
     else if(f === "realA") setRange("actual","A");
     else if(f === "realB") setRange("actual","B");
     else if(f === "realX") setRange("actual",null);
+    else if(f === "realPlan"){
+      const date = ymd(new Date());
+      const planned = [...sel].filter(k => k <= date && ["A","B"].includes(state.custody[k]));
+      if(!planned.length){ toast("Selecciona al menos un día con plan que ya haya llegado"); return; }
+      planned.forEach(k => { state.actual[k] = state.custody[k]; });
+      save(); renderAll(); paintSel();
+      toast(planned.length === 1 ? "Día confirmado" : planned.length+" días confirmados");
+    }
     else if(f === "kidsAll") setKids(state.children.map(c=>c.id));
     else if(f === "kidsNone") setKids([]);
     else if(f === "kidsClear") setKids(null);
@@ -1275,25 +1295,31 @@ function renderSide(){
   document.querySelectorAll("#statScope button").forEach(b =>
     b.classList.toggle("on", b.dataset.s === statScope));
 
-  let pa=0,pb=0,ra=0,rb=0,dif=0,nadie=0;
+  const todayKey = ymd(today);
+  let pa=0,pb=0,ra=0,rb=0,dif=0,nadie=0,pend=0,future=0;
   const kidDays = {};
   state.children.forEach(c => kidDays[c.id] = 0);
   for(let d = new Date(from.getTime()); d <= to; d = addDays(d,1)){
     const k = ymd(d);
-    const p = state.custody[k], r = state.actual[k], eff = r || p;
+    const p = state.custody[k], r = state.actual[k];
     if(p === "A") pa++; else if(p === "B") pb++;
-    if(eff === "A") ra++; else if(eff === "B") rb++;
+    if(k > todayKey){
+      if(p) future++;
+      continue;
+    }
+    if(r === "A") ra++; else if(r === "B") rb++; else if(p) pend++;
     if(p && r && p !== r) dif++;
     const kk = state.kids[k];
     if(kk){ if(!kk.length) nadie++; else kk.forEach(id => { if(id in kidDays) kidDays[id]++; }); }
   }
-  const pct = n => total ? " <span style='color:var(--muted);font-weight:400'>("+Math.round(n*100/total)+"%)</span>" : "";
   document.getElementById("custStats").innerHTML =
     '<div class="stat"><span><span class="sw" style="background:var(--custA)"></span> '+escHtml(state.names.A)+'</span>'+
-      '<b>'+ra+' días'+pct(ra)+'<br><span style="color:var(--muted);font-weight:400;font-size:11.5px">previstos '+pa+'</span></b></div>'+
+      '<b>'+ra+' confirmados<br><span style="color:var(--muted);font-weight:400;font-size:11.5px">previstos '+pa+'</span></b></div>'+
     '<div class="stat"><span><span class="sw" style="background:var(--custB)"></span> '+escHtml(state.names.B)+'</span>'+
-      '<b>'+rb+' días'+pct(rb)+'<br><span style="color:var(--muted);font-weight:400;font-size:11.5px">previstos '+pb+'</span></b></div>'+
-    '<div class="stat"><span>Sin asignar</span><b>'+(total-ra-rb)+' días</b></div>'+
+      '<b>'+rb+' confirmados<br><span style="color:var(--muted);font-weight:400;font-size:11.5px">previstos '+pb+'</span></b></div>'+
+    '<div class="stat"><span>Días previstos por confirmar</span><b>'+pend+' días</b></div>'+
+    '<div class="stat"><span>Días previstos futuros</span><b>'+future+' días</b></div>'+
+    '<div class="stat"><span>Sin plan asignado</span><b>'+(total-pa-pb)+' días</b></div>'+
     '<div class="stat"><span style="color:'+(dif?"#b42318":"var(--muted)")+'">No se cumplió lo previsto</span><b style="color:'+(dif?"#b42318":"inherit")+'">'+dif+' días</b></div>'+
     state.children.map(c =>
       '<div class="stat"><span><span class="sw" style="background:'+c.color+'"></span> '+escHtml(c.name)+' presente</span><b>'+kidDays[c.id]+' días</b></div>').join("")+
@@ -1329,6 +1355,7 @@ let dayKey = null, noteTimer = null, noteTimer2 = null;
 function openDay(key){
   dayKey = key;
   const d = parse(key);
+  const future = key > ymd(new Date());
   document.getElementById("dayTitle").textContent = fmtLong(d);
 
   const segButtons = (boxId, map, opts) => {
@@ -1338,6 +1365,7 @@ function openDay(key){
       const b = document.createElement("button");
       b.textContent = label;
       if((state[map][key]||"") === v) b.className = "on";
+      if(map === "actual" && v && future) b.disabled = true;
       b.onclick = () => {
         if(v) state[map][key] = v; else delete state[map][key];
         save(); openDay(key); renderAll();
@@ -1346,15 +1374,17 @@ function openDay(key){
     });
   };
   segButtons("custSeg", "custody", [["A",state.names.A],["B",state.names.B],["","Sin asignar"]]);
-  segButtons("realSeg", "actual",  [["A",state.names.A],["B",state.names.B],["","Igual que lo previsto"]]);
+  segButtons("realSeg", "actual",  [["A",state.names.A],["B",state.names.B],["","Sin confirmar"]]);
 
   const plan = state.custody[key], real = state.actual[key];
   const hint = document.getElementById("realHint");
-  if(plan && real && plan !== real){
+  if(future){
+    hint.textContent = "Podrás confirmar la convivencia cuando llegue el día.";
+  }else if(plan && real && plan !== real){
     hint.innerHTML = '<span style="color:#b42318;font-weight:600">Tocaba con '+escHtml(state.names[plan])+
       " y estuvieron con "+escHtml(state.names[real])+". Queda registrado.</span>";
   }else{
-    hint.textContent = "Márcalo solo si el día no se cumplió como estaba previsto.";
+    hint.textContent = real ? "Convivencia confirmada." : "Elige con quién estuvieron, aunque coincida con lo previsto.";
   }
 
   const ks = document.getElementById("kidSeg");
@@ -1554,6 +1584,18 @@ function applyCustody(fromStr, toStr, pattern, custom, starter){
     who = 1-who; si++;
   }
 }
+function alternateWeekendDates(from, to, reference){
+  const start = parse(from), end = parse(to), anchor = parse(reference);
+  // Redondear conserva la fase de catorce días en los cambios de hora.
+  const delta = Math.round((start-anchor)/86400000);
+  const dates = [];
+  for(let saturday = addDays(anchor, Math.floor(delta/14)*14); saturday <= end; saturday = addDays(saturday,14)){
+    const sunday = addDays(saturday,1);
+    if(saturday >= start) dates.push(ymd(saturday));
+    if(sunday >= start && sunday <= end) dates.push(ymd(sunday));
+  }
+  return dates;
+}
 ["nameA","nameB"].forEach(id => {
   document.getElementById(id).oninput = e => {
     state.names[id.slice(4)] = e.target.value.trim() || id.slice(4);
@@ -1561,7 +1603,14 @@ function applyCustody(fromStr, toStr, pattern, custom, starter){
   };
 });
 document.getElementById("cPattern").onchange = e => {
-  document.getElementById("customDaysWrap").style.display = e.target.value === "custom" ? "block" : "none";
+  const pattern = e.target.value;
+  const weekends = pattern === "weekends";
+  document.getElementById("customDaysWrap").style.display = pattern === "custom" ? "block" : "none";
+  document.getElementById("weekendAnchorWrap").hidden = !weekends;
+  document.getElementById("cStartLabel").textContent = weekends ? "A quién le toca" : "Empieza";
+  document.getElementById("cPatternHint").textContent = weekends
+    ? "Solo se asignan los sábados y domingos de ese turno. El resto de los días conserva su plan."
+    : "Se sobrescriben los días ya marcados dentro del rango.";
 };
 document.getElementById("custodyBtn").onclick = () => {
   document.getElementById("nameA").value = state.names.A;
@@ -1588,10 +1637,21 @@ document.getElementById("custodyBtn").onclick = () => {
 document.getElementById("cApply").onclick = () => {
   const from = document.getElementById("cFrom").value, to = document.getElementById("cTo").value;
   if(!from || !to || to < from){ toast("Revisa las fechas del rango"); return; }
+  const pattern = document.getElementById("cPattern").value;
+  const parent = document.getElementById("cStart").value;
+  if(pattern === "weekends"){
+    const anchor = document.getElementById("cWeekendAnchor").value;
+    if(!anchor || parse(anchor).getDay() !== 6){ toast("Elige un sábado como referencia"); return; }
+    const dates = alternateWeekendDates(from, to, anchor);
+    if(!dates.length){ toast("El rango no incluye días del turno seleccionado"); return; }
+    const replaced = dates.filter(k => state.custody[k] && state.custody[k] !== parent).length;
+    if(replaced && !confirm("Se cambiará el plan de "+replaced+" día(s) ya asignado(s). ¿Continuar?")) return;
+    dates.forEach(k => { state.custody[k] = parent; });
+  }else{
+    applyCustody(from, to, pattern, document.getElementById("cCustom").value, parent);
+  }
   state.names.A = document.getElementById("nameA").value.trim() || "A";
   state.names.B = document.getElementById("nameB").value.trim() || "B";
-  applyCustody(from, to, document.getElementById("cPattern").value,
-               document.getElementById("cCustom").value, document.getElementById("cStart").value);
   save(); closeOv("ovCust"); renderAll(); toast("Custodia generada");
 };
 document.getElementById("cClear").onclick = () => {
@@ -1677,15 +1737,16 @@ document.getElementById("doCsv").onclick = () => {
   Object.keys(occ).forEach(k => keys.add(k));           // días que solo tienen citas
   const days = [...keys].sort();
   if(!days.length){ toast("Todavía no hay nada que exportar"); return; }
+  const today = ymd(new Date());
   days.forEach(k => {
-    const d = parse(k), p = state.custody[k], r = state.actual[k];
-    const cumple = !p ? "" : (!r || r === p ? "Sí" : "NO");
+    const d = parse(k), p = state.custody[k], r = k <= today ? state.actual[k] : null;
+    const cumple = !p ? "" : (k > today ? "Futuro" : !r ? "Sin confirmar" : r === p ? "Sí" : "NO");
     const citas = (occ[k]||[]).map(e => (e.allDay||!e.time ? "" : e.time+" ") + e.name).join(" | ");
-    const kk = state.kids[k];
+    const kk = k <= today ? state.kids[k] : null;
     const kcols = state.children.map(c => !kk ? "" : (kk.indexOf(c.id) >= 0 ? "Sí" : "No"));
     const sp = specialFor(k);
     rows.push([k, DOW[dowMon(d)], sp ? (sp.n || STYPES[sp.t].label) : "",
-               p ? state.names[p] : "", r ? state.names[r] : (p ? state.names[p] : ""), cumple]
+               p ? state.names[p] : "", r ? state.names[r] : "", cumple]
       .concat(kcols, [state.notes[k]||"", citas]).map(q).join(";"));
   });
   download("registro-custodia-"+ymd(new Date())+".csv", "﻿"+rows.join("\r\n"), "text/csv;charset=utf-8");
@@ -1856,7 +1917,7 @@ function renderAgendaDia(){
   if(plan || real){
     const quien = real || plan;
     const col = quien === "A" ? "#b45309" : "#0369a1";
-    sub.appendChild(chip(state.names[quien], col));
+    sub.appendChild(chip((real ? "Confirmado: " : "Previsto: ")+state.names[quien], col));
     if(plan && real && plan !== real) sub.appendChild(chip("no se cumplió", "#b42318"));
   }else sub.appendChild(chip("sin custodia asignada", "#94a3b8"));
   if(kk) sub.appendChild(chip(kk.length ? state.children.filter(c=>kk.indexOf(c.id)>=0).map(c=>c.name).join(" y ") : "ninguno", "#0d9488"));
