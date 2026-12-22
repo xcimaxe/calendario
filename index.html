@@ -552,12 +552,14 @@
     <div style="display:flex;flex-direction:column;gap:8px">
       <button class="btn" id="doExport">Exportar copia (.json)</button>
       <button class="btn" id="doImport">Importar copia (.json)</button>
+      <button class="btn" id="doImportPlan">Añadir turnos de custodia (.json)</button>
       <button class="btn" id="doIcs">Exportar citas a .ics (Google/Apple Calendar)</button>
       <button class="btn" id="doCsv">Exportar registro de custodia y diario (.csv)</button>
       <button class="btn" id="doPrint">Imprimir el mes</button>
       <button class="btn danger" id="doReset">Borrar todos los datos</button>
     </div>
     <input type="file" id="fileIn" accept="application/json,.json" style="display:none">
+    <input type="file" id="planIn" accept="application/json,.json" style="display:none">
   </div>
   <div class="foot"><button class="btn" data-close>Cerrar</button></div>
 </div></div>
@@ -683,10 +685,15 @@ function load(){
   }catch(e){ console.warn("No se pudo cargar", e); }
 }
 let suspendPush = false;
-function save(){
-  try{ localStorage.setItem(KEY, JSON.stringify(state)); }
-  catch(e){ toast("No se pudo guardar en este navegador"); }
+function save(next = state){
+  try{ localStorage.setItem(KEY, JSON.stringify(next)); }
+  catch(e){
+    toast("No se pudo guardar en este navegador");
+    if(next !== state) return false;
+  }
+  state = next;
   if(!suspendPush) schedulePush();
+  return true;
 }
 const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 // todo texto del usuario que acabe dentro de innerHTML pasa por aquí
@@ -1688,6 +1695,68 @@ document.getElementById("fileIn").onchange = e => {
   };
   r.readAsText(f);
   e.target.value = "";
+};
+document.getElementById("doImportPlan").onclick = () => document.getElementById("planIn").click();
+document.getElementById("planIn").onchange = async e => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if(!file) return;
+  let planned, annotations;
+  const entries = value => {
+    if(!value || typeof value !== "object" || Array.isArray(value)) throw new Error("formato");
+    return Object.entries(value);
+  };
+  const validDate = day => /^\d{4}-\d{2}-\d{2}$/.test(day) && ymd(parse(day)) === day;
+  try{
+    const data = JSON.parse(await file.text());
+    if(data?.format !== "calendario-familiar-plan-v1") throw new Error("formato");
+    planned = entries(data.custody);
+    annotations = entries(data.notes ?? {});
+    if(!planned.length ||
+       !planned.every(([day,parent])=>validDate(day) && (parent === "A" || parent === "B")) ||
+       !annotations.every(([day,note])=>validDate(day) && typeof note === "string" && note.trim()))
+      throw new Error("formato");
+  }catch(e){
+    toast("Selecciona un archivo válido de planificación de custodia");
+    return;
+  }
+
+  const next = {...state, custody:{...state.custody}, notes:{...state.notes}};
+  const conflicts = new Set();
+  const plannedDates = new Set(planned.map(([day])=>day));
+  let added = 0, notesAdded = 0;
+  for(const [day,parent] of planned){
+    const existing = state.custody[day];
+    if(existing === parent) continue;
+    if(existing){ conflicts.add(day); continue; }
+    next.custody[day] = parent;
+    added++;
+  }
+  for(const [day,text] of annotations){
+    if(conflicts.has(day) || (!plannedDates.has(day) && state.custody[day])) continue;
+    const note = text.trim(), existing = state.notes[day] || "";
+    if(existing.split("\n\n").includes(note)) continue;
+    next.notes[day] = existing ? existing+"\n\n"+note : note;
+    notesAdded++;
+  }
+  if((added || notesAdded) && !save(next)) return;
+  closeOv("ovData");
+  clearSel();
+  cursor = parse([...plannedDates].sort()[0]);
+  diaSel = ymd(cursor);
+  view = "year";
+  statScope = "year";
+  if(mobil) setPanel("cal");
+  renderAll();
+  const summary = added || notesAdded
+    ? added+" días previstos y "+notesAdded+" anotaciones añadidos."
+    : "Los turnos y anotaciones ya estaban en el calendario.";
+  if(conflicts.size){
+    const dates = [...conflicts].sort();
+    const shown = dates.slice(0,8).map(day=>fmtLong(parse(day))+" de "+parse(day).getFullYear());
+    const rest = dates.length - shown.length;
+    alert(summary+"\n\nSe conservó la custodia que ya tenías en: "+shown.join(", ")+(rest ? " y "+rest+" día(s) más." : "."));
+  }else toast(summary);
 };
 document.getElementById("doIcs").onclick = () => {
   const esc = s => String(s||"").replace(/([,;\\])/g,"\\$1").replace(/\n/g,"\\n");
